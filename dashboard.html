@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Reputación Digital - Análisis de Twitter</title>
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #0a2540; /* Azul corporativo oscuro */
+            --color-secondary: #4a90e2; /* Azul corporativo claro */
+            --color-accent: #f2f5f7;   /* Gris muy claro */
+            --color-text: #333;
+            --color-text-light: #ffffff;
+            --color-border: #dee2e6;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            --border-radius: 8px;
+        }
+
+        body {
+            font-family: 'Lato', sans-serif;
+            margin: 0;
+            background-color: var(--color-accent);
+            color: var(--color-text);
+            line-height: 1.6;
+        }
+
+        header {
+            background-color: var(--color-primary);
+            color: var(--color-text-light);
+            padding: 2rem 5%;
+            text-align: left;
+            border-bottom: 4px solid var(--color-secondary);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 2.2rem;
+            font-weight: 700;
+        }
+
+        header h2 {
+            margin: 0;
+            font-size: 1.2rem;
+            font-weight: 300;
+            opacity: 0.9;
+        }
+
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 24px;
+            padding: 24px 5%;
+        }
+
+        .card {
+            background-color: var(--color-text-light);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+        }
+
+        .card h3 {
+            margin-top: 0;
+            font-size: 1.3rem;
+            color: var(--color-primary);
+            border-bottom: 2px solid var(--color-accent);
+            padding-bottom: 10px;
+        }
+
+        /* ----- Grid Layout ----- */
+        #descriptive-stats { grid-column: 1 / 8; }
+        #correlation-matrix { grid-column: 8 / 13; }
+        #top-tweets { grid-column: 1 / 13; }
+        #topic-analysis { grid-column: 1 / 8; }
+        #conclusion { grid-column: 8 / 13; }
+        
+        /* ----- Stats Table ----- */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        th {
+            background-color: var(--color-accent);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover {
+            background-color: #fcfcfc;
+        }
+
+        td:first-child, th:first-child {
+            font-weight: 700;
+            color: var(--color-primary);
+        }
+
+        /* ----- Correlation Heatmap ----- */
+        #corr-heatmap-container {
+            display: grid;
+            font-size: 0.8rem;
+        }
+
+        .heatmap-cell {
+            padding: 8px;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--color-text);
+            line-height: 1.2;
+        }
+        
+        .heatmap-header {
+            font-weight: 700;
+            padding: 8px;
+            text-align: left;
+            background-color: var(--color-accent);
+            font-size: 0.8rem;
+            word-break: break-word;
+        }
+        
+        .heatmap-cell.data {
+            font-weight: 700;
+            color: var(--color-text-light);
+        }
+
+        /* ----- Top Tweets Table ----- */
+        #top-tweets table .tweet-text {
+            max-width: 600px;
+            white-space: normal;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+        
+        #top-tweets table .metric {
+            text-align: center;
+            font-weight: 700;
+            font-size: 1.1rem;
+            white-space: nowrap;
+        }
+
+        /* ----- Accordion for Topics ----- */
+        .accordion-item {
+            border: 1px solid var(--color-border);
+            border-radius: var(--border-radius);
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+        
+        .accordion-title {
+            background-color: var(--color-accent);
+            padding: 15px 20px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--color-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .accordion-title:hover {
+            background-color: #e9eef1;
+        }
+        
+        .accordion-title::after {
+            content: '+';
+            font-size: 1.5rem;
+            font-weight: 300;
+        }
+        
+        .accordion-item.active .accordion-title::after {
+            content: '−';
+        }
+        
+        .accordion-content {
+            display: none;
+            padding: 20px;
+            border-top: 1px solid var(--color-border);
+        }
+        
+        .accordion-content h4 {
+            color: var(--color-primary);
+            font-size: 1rem;
+            margin-top: 10px;
+            margin-bottom: 5px;
+        }
+        
+        .accordion-content p {
+            margin-top: 0;
+            font-size: 0.95rem;
+        }
+
+        /* ----- Conclusion Card ----- */
+        #conclusion {
+            background-color: #fdfdfd;
+            border-left: 5px solid var(--color-secondary);
+        }
+        
+        #conclusion h4 {
+            color: var(--color-primary);
+            font-size: 1.1rem;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        
+        #conclusion ul {
+            padding-left: 20px;
+            font-size: 0.95rem;
+        }
+        
+        #conclusion li {
+            margin-bottom: 8px;
+        }
+        
+        /* ----- Responsive ----- */
+        @media (max-width: 1200px) {
+            #descriptive-stats,
+            #correlation-matrix,
+            #topic-analysis,
+            #conclusion {
+                grid-column: 1 / 13;
+            }
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 1.5rem 5%;
+                text-align: center;
+            }
+            .dashboard-container {
+                padding: 16px;
+            }
+            .card {
+                padding: 16px;
+            }
+            th, td {
+                padding: 8px;
+            }
+            #corr-heatmap-container {
+                font-size: 0.7rem;
+            }
+            .heatmap-header {
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Dashboard: Análisis de Reputación Digital 📊</h1>
+        <h2>Cliente: Restaurante Café de Tere (Análisis de Twitter)</h2>
+    </header>
+
+    <main class="dashboard-container">
+
+        <section class="card" id="descriptive-stats">
+            <h3>Estadísticas Descriptivas del Dataset</h3>
+            <div class="table-container" id="stats-table-container">
+                </div>
+        </section>
+
+        <section class="card" id="correlation-matrix">
+            <h3>Matriz de Correlación 📈</h3>
+            <div id="corr-heatmap-container">
+                </div>
+        </section>
+
+        <section class="card" id="top-tweets">
+            <h3>Top 10 - Tweets con Mayor Interacción</h3>
+            <div class="table-container" id="tweets-table-container">
+                </div>
+        </section>
+
+        <section class="card" id="topic-analysis">
+            <h3>Análisis Temático de la Conversación 💡</h3>
+            <div id="topics-accordion-container">
+                </div>
+        </section>
+
+        <section class="card" id="conclusion">
+            <h3>Conclusión y Recomendaciones 🎯</h3>
+            <div id="conclusion-content">
+                </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Los datos JSON proporcionados
+        const data = {
+            "describe_matrix": {
+                "count": {
+                    "favorite_count": 1198.0,
+                    "id": 1199.0,
+                    "retweet_count": 1198.0,
+                    "user.followers_count": 1198.0,
+                    "user.friends_count": 1198.0
+                },
+                "mean": {
+                    "favorite_count": 12.202003338898164,
+                    "id": 1.1909482828284088e+18,
+                    "retweet_count": 33.925709515859765,
+                    "user.followers_count": 5046.368948247078,
+                    "user.friends_count": 1021.626878130217
+                },
+                "std": {
+                    "favorite_count": 104.53245995361105,
+                    "id": 3.4425044120617452e+16,
+                    "retweet_count": 815.0630495614117,
+                    "user.followers_count": 72793.23507864912,
+                    "user.friends_count": 6446.56499792927
+                },
+                "min": {
+                    "favorite_count": 0.0,
+                    "id": 167.0,
+                    "retweet_count": 0.0,
+                    "user.followers_count": 1.0,
+                    "user.friends_count": 0.0
+                },
+                "25%": {
+                    "favorite_count": 0.0,
+                    "id": 1.1918218393786122e+18,
+                    "retweet_count": 0.0,
+                    "user.followers_count": 186.5,
+                    "user.friends_count": 262.0
+                },
+                "50%": {
+                    "favorite_count": 0.0,
+                    "id": 1.191929775016874e+18,
+                    "retweet_count": 0.0,
+                    "user.followers_count": 483.0,
+                    "user.friends_count": 532.5
+                },
+                "75%": {
+                    "favorite_count": 2.0,
+                    "id": 1.192133212113404e+18,
+                    "retweet_count": 1.0,
+                    "user.followers_count": 1377.25,
+                    "user.friends_count": 992.75
+                },
+                "max": {
+                    "favorite_count": 2733.0,
+                    "id": 1.192608404327547e+18,
+                    "retweet_count": 28090.0,
+                    "user.followers_count": 1997889.0,
+                    "user.friends_count": 221536.0
+                }
+            },
+            "corr_matrix": {
+                "user.followers_count": {
+                    "user.followers_count": 1.0,
+                    "user.friends_count": 0.5770596319321523,
+                    "id": -0.14474055631145605,
+                    "favorite_count": 0.3743598815158741,
+                    "retweet_count": 0.1283469079000893
+                },
+                "user.friends_count": {
+                    "user.followers_count": 0.5770596319321523,
+                    "user.friends_count": 1.0,
+                    "id": -0.09306009552025668,
+                    "favorite_count": 0.16383723344715007,
+                    "retweet_count": 0.05420889555106655
+                },
+                "id": {
+                    "user.followers_count": -0.14474055631145605,
+                    "user.friends_count": -0.09306009552025668,
+                    "id": 1.0,
+                    "favorite_count": -0.1278758415977603,
+                    "retweet_count": 0.07590999064439975
+                },
+                "favorite_count": {
+                    "user.followers_count": 0.3743598815158741,
+                    "user.friends_count": 0.16383723344715007,
+                    "id": -0.1278758415977603,
+                    "favorite_count": 1.0,
+                    "retweet_count": 0.1210178774154952
+                },
+                "retweet_count": {
+                    "user.followers_count": 0.1283469079000893,
+                    "user.friends_count": 0.05420889555106655,
+                    "id": 0.07590999064439975,
+                    "favorite_count": 0.1210178774154952,
+                    "retweet_count": 1.0
+                }
+            },
+            "engagement_matrix": {
+                "text": {
+                    "33": "@Cesar_Antonio_F @LivePalestina @Jou_Kaiser @tere_marinovic @elvillegaschile @sergioulloa1 @German69738375\u2026 https://t.co/0mgrQNJVrU",
+                    "3276": "@dearc26 @eluniversocom Q insoportable estas personas resentidas. Viven amargados! Hay gustos y gustos. El bol\u00f3n de Tere es rico!",
+                    "3738": "Se acab\u00f3 el chisme con el #closetdedav y ahora leo twists del #cafedetere... qu\u00e9 tiro guayaquile\u00f1os todo bien en casa?",
+                    "2198": "@KaritoSoBsc Oe oe oe bien recuerdo que una vez twitteaste qu\u00e9 m\u00e1s barato Te sal\u00eda comprar un departamento en salin\u2026 https://t.co/FL0MGZv9Hx",
+                    "1951": "La se\u00f1ora del caf\u00e9 d Tere es la prueba de q trabajando duro se puede llegar a rico. Ella ha demostrado q no es nece\u2026 https://t.co/JMNbFy5KLS",
+                    "3608": "Cuando trabajaba en el parque Col\u00f3n una vez quise ir al #cafedetere que hay ah\u00ed vi los precios y me parecieron dema\u2026 https://t.co/LP8o8NIHU6",
+                    "3992": "@ornella_soriano @_SantinoBoy @CafedeTere Que comentario tan regionalista... cabeza hueca que piensa que en la sier\u2026 https://t.co/cWBukqR7EM",
+                    "3457": "@tere_marinovic En esta crisis, no hay buenos ni malos, se enfrentan entre chilenos, padres y familias. Y todo este\u2026 https://t.co/CQsnaeEs8Z",
+                    "2148": "Si el cafe de tere te parece que es caro, turro y puro mkt anda busca otro bolon chtm\nEl ecuatoriano pr\u00f3spero tiene\u2026 https://t.co/APCz649NbZ",
+                    "932": "Soy cliente regular del Caf\u00e9 de Tere. Ahora bien, que sig\u00e1 sin aceptar tarjetas de cr\u00e9dito es indefendible. Do\u00f1a Te\u2026 https://t.co/jHdbRXcdfa"
+                },
+                "favorite_count": {
+                    "33": 10.0,
+                    "3276": 79.0,
+                    "3738": 10.0,
+                    "2198": 46.0,
+                    "1951": 332.0,
+                    "3608": 1.0,
+                    "3992": 1.0,
+                    "3457": 7.0,
+                    "2148": 187.0,
+                    "932": 130.0
+                },
+                "retweet_count": {
+                    "33": 1.0,
+                    "3276": 1.0,
+                    "3738": 3.0,
+                    "2198": 3.0,
+                    "1951": 81.0,
+                    "3608": 0.0,
+                    "3992": 0.0,
+                    "3457": 3.0,
+                    "2148": 63.0,
+                    "932": 35.0
+                },
+                "total_engagement": {
+                    "33": 250.0,
+                    "3276": 86.81318681318682,
+                    "3738": 66.66666666666666,
+                    "2198": 63.888888888888886,
+                    "1951": 61.141804788213626,
+                    "3608": 33.33333333333333,
+                    "3992": 33.33333333333333,
+                    "3457": 19.444444444444446,
+                    "2148": 15.583333333333332,
+                    "932": 13.30603889457523
+                }
+            },
+            "topics": {
+                "topics": [
+                    {
+                        "title": "Precio y valor percibido",
+                        "detail": "Amplia discusi\u00f3n sobre que es caro/sobrevalorado vs. quienes defienden que se paga limpieza, servicio, marca y experiencia. Se menciona delivery con m\u00ednimo alto y cobros por extras (p. ej., huevo). Comparaciones con bolones de $1-$1,50 y otras marcas.",
+                        "challenge": "Alinear pricing con segmentos y comunicar valor: crear combos/formatos value, clarificar gramajes, revisar m\u00ednimos de delivery y pol\u00edtica de extras."
+                    },
+                    {
+                        "title": "Calidad, saz\u00f3n y consistencia entre locales",
+                        "detail": "Comentarios encontrados: bol\u00f3n \u201cnormalito\u201d, seco o fr\u00edo; tigrillo \u201csopudo/ins\u00edpido\u201d; exceso de l\u00e1cteos/queso; sabor a margarina en chicharr\u00f3n. Otros lo consideran excelente. Percepci\u00f3n de p\u00e9rdida de saz\u00f3n por masificaci\u00f3n.",
+                        "challenge": "Fortalecer estandarizaci\u00f3n (recetas, insumos, puntos de cocci\u00f3n, temperatura de servicio), auditor\u00edas de calidad y pruebas sensoriales; permitir personalizaci\u00f3n (seco/h\u00famedo, tipo de queso/grasas)."
+                    },
+                    {
+                        "title": "Fricciones de pago y canales",
+                        "detail": "Reclamo recurrente: no aceptan tarjetas/medios digitales. Cr\u00edtica a m\u00ednimos de pedido a domicilio y costos asociados.",
+                        "challenge": "Implementar POS, pagos QR/wallets y e-commerce; optimizar pol\u00edticas de delivery (m\u00ednimos, zonas, tarifas) y comunicar alternativas."
+                    },
+                    {
+                        "title": "Experiencia en sala y operaci\u00f3n",
+                        "detail": "Limpieza altamente valorada. Se discute el autoservicio (recoger bandejas), tiempos de espera y confort (aire). Sensaci\u00f3n de proceso \u2018industrializado\u2019 en horas pico.",
+                        "challenge": "Mejorar gesti\u00f3n de colas y tiempos, se\u00f1al\u00e9tica amable sobre autoservicio, reforzar confort y mantener percepci\u00f3n artesanal en la ejecuci\u00f3n."
+                    },
+                    {
+                        "title": "Reputaci\u00f3n digital y polarizaci\u00f3n social",
+                        "detail": "Conversaci\u00f3n masiva \u2018lovers vs haters\u2019, con lecturas de clase (\u2018ani\u00f1ado\u2019 vs \u2018resentido\u2019). Alto ruido y memes; algunos perciben oportunidad de marketing no aprovechada.",
+                        "challenge": "Estrategia de social listening y respuesta; narrativa proactiva (calidad, empleo, proveedores locales); voceros/creadores aliados; activar campa\u00f1as y ofertas contextuales cuando sea tendencia."
+                    },
+                    {
+                        "title": "Diferenciaci\u00f3n frente a competencia",
+                        "detail": "Usuarios recomiendan m\u00e1tiples sustitutos (Aloha, Amorfino, Rey Bol\u00f3n, mercados, Portoviejo/Esmeraldas). Piden \u2018mayor sabor criollo\u2019.",
+                        "challenge": "Reforzar atributos diferenciales (higiene, consistencia, historia) y lanzar ediciones regionales/temporales que resalten identidad y saz\u00f3n."
+                    },
+                    {
+                        "title": "Autenticidad culinaria y \u2018esencia\u2019",
+                        "detail": "Cr\u00edticas por \u2018perder la esencia\u2019 (p. ej., falta de jugo de bistec, exceso de l\u00e1cteos). Nostalgia por recetas originales.",
+                        "challenge": "Desarrollar una l\u00ednea \u2018Sabores de Origen\u2019 con t\u00e9cnicas/insumos tradicionales y toppings cl\u00e1sicos; abrir opciones de preparaci\u00f3n para gusto local."
+                    },
+                    {
+                        "title": "Portafolio, porciones y precio de extras",
+                        "detail": "Aplausos a ciertos \u00edtems (aj\u00ed, jugo de naranja, bol\u00f3n/tigrillo mixto). Quejas por porciones percibidas como peque\u00f1as vs. precio y por extras costosos.",
+                        "challenge": "Optimizar tama\u00f1os y bundles (desayunos \u2018bien llenos\u2019, familiares, y econ\u00f3micos), transparencia de gramajes, y revisi\u00f3n de pricing de extras/bebidas."
+                    },
+                    {
+                        "title": "Expansi\u00f3n geogr\u00e1fica y escalabilidad",
+                        "detail": "Fuerte demanda por abrir en Quito/Sierra/exterior. Temor a que crecer diluya la saz\u00f3n.",
+                        "challenge": "Modelo de expansi\u00f3n con QA robusto (capacitaciones, kitchens de apoyo, pilotos regionales) que preserve sabor y servicio."
+                    },
+                    {
+                        "title": "Prop\u00f3sito e impacto social de la marca",
+                        "detail": "La historia de la fundadora genera admiraci\u00f3n; el \u00e9xito despierta cr\u00edticas. Oportunidad para humanizar el impacto (empleos, cadena de valor).",
+                        "challenge": "Visibilizar impacto (empleo, proveedores, capacitaci\u00f3n), programas comunitarios y sostenibilidad; convertir la narrativa de \u00e9xito en orgullo local."
+                    }
+                ],
+                "conclusion": "El ruido gira en torno a cuatro prioridades: 1) habilitar pagos digitales y mejorar delivery, 2) recuperar y estandarizar saz\u00f3n/temperatura con opciones de personalizaci\u00f3n, 3) ajustar y comunicar mejor la propuesta de valor/precio con combos claros, y 4) gestionar activamente la conversaci\u00f3n digital con una narrativa de calidad e impacto. Quick wins: aceptar tarjetas/QR ya, lanzar combo \u2018de origen\u2019 a precio accesible, campa\u00f1a \u2018Qu\u00e9 pagas con tu bol\u00f3n\u2019 (limpieza, empleo, calidad) y piloto de mejoras sensoriales en locales de mayor tr\u00e1fico."
+            }
+        };
+
+        // Espera a que el DOM esté cargado para ejecutar el script
+        document.addEventListener("DOMContentLoaded", () => {
+            renderStatsTable(data.describe_matrix);
+            renderCorrMatrix(data.corr_matrix);
+            renderTopTweets(data.engagement_matrix);
+            renderTopics(data.topics.topics);
+            renderConclusion(data.topics.conclusion);
+        });
+
+        /**
+         * Renderiza la tabla de estadísticas descriptivas
+         */
+        function renderStatsTable(matrix) {
+            const container = document.getElementById("stats-table-container");
+            const metrics = Object.keys(matrix); // ["count", "mean", "std", ...]
+            const features = Object.keys(matrix.count); // ["favorite_count", "id", ...]
+
+            let tableHtml = "<table>";
+            
+            // Header Row
+            tableHtml += "<thead><tr><th>Feature</th>";
+            metrics.forEach(metric => {
+                tableHtml += `<th>${metric}</th>`;
+            });
+            tableHtml += "</tr></thead>";
+
+            // Data Rows
+            tableHtml += "<tbody>";
+            features.forEach(feat => {
+                tableHtml += "<tr>";
+                tableHtml += `<td>${feat}</td>`;
+                metrics.forEach(metric => {
+                    let value = matrix[metric][feat];
+                    // Formatear números para mejor legibilidad
+                    if (typeof value === 'number') {
+                        if (value > 1000) {
+                            value = value.toLocaleString(undefined, { maximumFractionDigits: 0 });
+                        } else if (value % 1 !== 0) {
+                            value = value.toFixed(2);
+                        }
+                    }
+                    tableHtml += `<td>${value}</td>`;
+                });
+                tableHtml += "</tr>";
+            });
+            tableHtml += "</tbody></table>";
+
+            container.innerHTML = tableHtml;
+        }
+
+        /**
+         * Renderiza la matriz de correlación como un heatmap
+         */
+        function renderCorrMatrix(matrix) {
+            const container = document.getElementById("corr-heatmap-container");
+            const features = Object.keys(matrix);
+            
+            container.style.gridTemplateColumns = `1.5fr repeat(${features.length}, 1fr)`;
+            
+            let heatmapHtml = "";
+
+            // Header Row
+            heatmapHtml += `<div class="heatmap-header" style="text-align: right; background: #fff;"></div>`; // Empty corner
+            features.forEach(feat => {
+                heatmapHtml += `<div class="heatmap-header" style="text-align: center;">${feat.replace("user.", "").replace("_count", "")}</div>`;
+            });
+
+            // Data Rows
+            features.forEach(rowFeat => {
+                heatmapHtml += `<div class="heatmap-header">${rowFeat.replace("user.", "").replace("_count", "")}</div>`; // Row label
+                features.forEach(colFeat => {
+                    const value = matrix[rowFeat][colFeat];
+                    const color = getColorForValue(value);
+                    const textColor = value > 0.85 || value < -0.5 ? 'var(--color-text-light)' : 'var(--color-text)';
+                    
+                    heatmapHtml += `<div class="heatmap-cell data" style="background-color: ${color}; color: ${textColor};">
+                        ${value.toFixed(2)}
+                    </div>`;
+                });
+            });
+
+            container.innerHTML = heatmapHtml;
+        }
+
+        /**
+         * Helper para obtener color en el heatmap
+         */
+        function getColorForValue(value) {
+            if (value === 1) return 'var(--color-primary)';
+            // Escala de azul (positivo) a rojo (negativo)
+            const r = value < 0 ? 230 : 242;
+            const g = value < 0 ? 100 + (value * 100) : 245 - (value * 100);
+            const b = value > 0 ? 100 + (value * 155) : 247 - (Math.abs(value) * 100);
+            
+            // Usamos opacidad para la intensidad
+            const alpha = Math.max(0.2, Math.min(1, Math.abs(value) * 1.5));
+            
+            if (value > 0) {
+                // Azul positivo
+                return `rgba(74, 144, 226, ${alpha})`;
+            } else if (value < 0) {
+                // Rojo negativo
+                return `rgba(208, 2, 27, ${alpha})`;
+            }
+            return '#ffffff'; // Cero
+        }
+
+        /**
+         * Renderiza la tabla de Top Tweets
+         */
+        function renderTopTweets(matrix) {
+            const container = document.getElementById("tweets-table-container");
+            const ids = Object.keys(matrix.text);
+
+            // Ordenar IDs por total_engagement descendente
+            ids.sort((a, b) => matrix.total_engagement[b] - matrix.total_engagement[a]);
+
+            let tableHtml = "<table>";
+            tableHtml += "<thead><tr><th>Tweet</th><th>❤️</th><th>🔁</th><th>Engage. Score</th></tr></thead>";
+            tableHtml += "<tbody>";
+
+            ids.forEach(id => {
+                tableHtml += `<tr>
+                    <td class="tweet-text">${matrix.text[id]}</td>
+                    <td class="metric">${matrix.favorite_count[id].toLocaleString()}</td>
+                    <td class="metric">${matrix.retweet_count[id].toLocaleString()}</td>
+                    <td class="metric">${matrix.total_engagement[id].toFixed(2)}</td>
+                </tr>`;
+            });
+
+            tableHtml += "</tbody></table>";
+            container.innerHTML = tableHtml;
+        }
+
+        /**
+         * Renderiza el acordeón de Análisis Temático
+         */
+        function renderTopics(topics) {
+            const container = document.getElementById("topics-accordion-container");
+            let accordionHtml = "";
+
+            topics.forEach(topic => {
+                accordionHtml += `
+                    <div class="accordion-item">
+                        <div class="accordion-title">${topic.title}</div>
+                        <div class="accordion-content">
+                            <h4>Detalle:</h4>
+                            <p>${topic.detail}</p>
+                            <h4>Desafío Estratégico:</h4>
+                            <p>${topic.challenge}</p>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = accordionHtml;
+
+            // Añadir funcionalidad al acordeón
+            container.querySelectorAll('.accordion-title').forEach(title => {
+                title.addEventListener('click', () => {
+                    const item = title.parentElement;
+                    const content = title.nextElementSibling;
+                    
+                    if (item.classList.contains('active')) {
+                        item.classList.remove('active');
+                        content.style.display = 'none';
+                    } else {
+                        item.classList.add('active');
+                        content.style.display = 'block';
+                    }
+                });
+            });
+        }
+
+        /**
+         * Renderiza la conclusión y los Quick Wins
+         */
+        function renderConclusion(conclusionText) {
+            const container = document.getElementById("conclusion-content");
+            const [summary, quickWinsText] = conclusionText.split('Quick wins:');
+
+            const wins = quickWinsText.split(/, y | y | e /).map(win => win.trim().replace(/,$/, ''));
+            let winsHtml = "<ul>";
+            wins.forEach(win => {
+                if(win) winsHtml += `<li>${win.charAt(0).toUpperCase() + win.slice(1)}</li>`;
+            });
+            winsHtml += "</ul>";
+            
+            container.innerHTML = `
+                <p>${summary}</p>
+                <h4>Quick Wins:</h4>
+                ${winsHtml}
+            `;
+        }
+
+    </script>
+</body>
+</html>
+```
